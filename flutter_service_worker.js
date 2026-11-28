@@ -1,7 +1,7 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-11-28T17:31:23Z';
+var CACHE = 'quds-shell-2026-11-28T17:34:12Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
@@ -117,14 +117,23 @@ async function apiNetworkFirst(request) {
   }
 }
 
-async function staleWhileRevalidate(request) {
+// ملفات التطبيق (main.dart.js وغيرها) تُجلب من الشبكة أولاً عند وجود اتصال،
+// والنسخة المحفوظة تُستخدم فقط عند انقطاع الاتصال. هذا يمنع عرض نسخة قديمة
+// من التطبيق بعد نشر تحديث حتى لو لم يتغير زر التحديث بعد.
+async function shellFirst(request) {
   var cache = await caches.open(CACHE);
-  var cached = await cache.match(request);
-  var network = fetch(request).then(function (response) {
+  try {
+    var response = await fetch(request);
     if (response && response.ok) cache.put(request, response.clone());
     return response;
-  }).catch(function () { return cached; });
-  return cached || await network;
+  } catch (e) {
+    var cached = await cache.match(request);
+    if (cached) return cached;
+    return new Response('لا يوجد اتصال، ولم تُحفظ نسخة من هذا الملف بعد.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+    });
+  }
 }
 
 self.addEventListener('fetch', function (event) {
@@ -143,5 +152,5 @@ self.addEventListener('fetch', function (event) {
     event.respondWith(networkFirst(request, '/index.html'));
     return;
   }
-  event.respondWith(staleWhileRevalidate(request));
+  event.respondWith(shellFirst(request));
 });
