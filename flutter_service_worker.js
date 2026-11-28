@@ -1,31 +1,147 @@
 'use strict';
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
-});
+// القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
+var CACHE = 'quds-shell-v1';
+var DATA_CACHE = 'quds-data-v1';
+var CORE = [
+  '/',
+  '/index.html',
+  '/manifest.json',
+  '/favicon.png',
+  '/install.html',
+  '/icons/Icon-180.png',
+  '/icons/Icon-192.png',
+  '/icons/Icon-512.png',
+  '/main.dart.js',
+  '/flutter.js',
+  '/flutter_bootstrap.js'
+];
+// هذه الملفات لا تُقدَّم من الذاكرة أبداً: العنوان والنسخة والبيانات يجب أن تكون حية.
+var LIVE = ['/config.json', '/version.json'];
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('install', function (event) {
   event.waitUntil(
-    (async () => {
-      try {
-        await self.registration.unregister();
-      } catch (e) {
-        console.warn('Failed to unregister the service worker:', e);
+    (async function () {
+      var cache = await caches.open(CACHE);
+      // فشل ملف واحد لا يمنع تثبيت بقية النسخة المحفوظة.
+      for (var i = 0; i < CORE.length; i++) {
+        try { await cache.add(CORE[i], { cache: 'reload' }); } catch (e) {}
       }
-
-      try {
-        const clients = await self.clients.matchAll({
-          type: 'window',
-        });
-        // Reload clients to ensure they are not using the old service worker.
-        clients.forEach((client) => {
-          if (client.url && 'navigate' in client) {
-            client.navigate(client.url);
-          }
-        });
-      } catch (e) {
-        console.warn('Failed to navigate some service worker clients:', e);
-      }
+      await self.skipWaiting();
     })()
   );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    (async function () {
+      var keys = await caches.keys();
+      for (var i = 0; i < keys.length; i++) {
+        var staleShell = keys[i].indexOf('quds-shell-') === 0 && keys[i] !== CACHE;
+        var oldData = keys[i].indexOf('quds-data-v') === 0 && keys[i] !== DATA_CACHE;
+        if (staleShell || oldData) await caches.delete(keys[i]);
+      }
+      await self.clients.claim();
+    })()
+  );
+});
+
+self.addEventListener('message', function (event) {
+  if (!event.data) return;
+  if (event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data.type === 'CLEAR_DATA') caches.delete(DATA_CACHE);
+});
+
+async function networkFirst(request, fallback) {
+  var cache = await caches.open(CACHE);
+  try {
+    var response = await fetch(request);
+    if (response && response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (e) {
+    var cached = await cache.match(request) || await cache.match(fallback);
+    if (cached) return cached;
+    return new Response('لا يوجد اتصال، ولم تُحفظ نسخة من هذه الصفحة بعد.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+    });
+  }
+}
+
+// آخر بيانات مقروءة تبقى متاحة على الجوال عند انقطاع الشبكة.
+// لا نخزّن الدخول ولا كلمات المرور ولا تنزيل المرفقات.
+function isCacheableApi(path) {
+  if (path.indexOf('/api/') !== 0) return false;
+  if (path.indexOf('/auth/') !== -1) return false;
+  if (path.indexOf('/password') !== -1) return false;
+  if (path.indexOf('/download') !== -1) return false;
+  return true;
+}
+
+// بيانات كل مستخدم تُحفظ بمفتاح منفصل، حتى لو استخدم جهاز واحد أكثر من حساب.
+// لا تُحفظ كلمة المرور نفسها، بل بصمة قصيرة لرمز الدخول.
+function tokenFingerprint(token) {
+  var h = 2166136261;
+  for (var i = 0; i < token.length; i++) {
+    h ^= token.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
+function apiCacheKey(request) {
+  var token = request.headers.get('authorization') || 'anon';
+  var url = new URL(request.url);
+  url.searchParams.set('__quds_user', tokenFingerprint(token));
+  return new Request(url.toString(), { method: 'GET' });
+}
+
+async function apiNetworkFirst(request) {
+  var cache = await caches.open(DATA_CACHE);
+  var key = apiCacheKey(request);
+  try {
+    var response = await fetch(request);
+    if (response && response.ok) cache.put(key, response.clone());
+    return response;
+  } catch (e) {
+    var cached = await cache.match(key);
+    if (cached) {
+      var headers = new Headers(cached.headers);
+      headers.set('X-Quds-Offline', '1');
+      return new Response(cached.body, { status: 200, headers: headers });
+    }
+    return new Response(JSON.stringify({ message: 'لا يوجد اتصال، ولم تُحفظ هذه البيانات على الجوال بعد.' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    });
+  }
+}
+
+async function staleWhileRevalidate(request) {
+  var cache = await caches.open(CACHE);
+  var cached = await cache.match(request);
+  var network = fetch(request).then(function (response) {
+    if (response && response.ok) cache.put(request, response.clone());
+    return response;
+  }).catch(function () { return cached; });
+  return cached || await network;
+}
+
+self.addEventListener('fetch', function (event) {
+  var request = event.request;
+  if (request.method !== 'GET') return;
+  var url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  var path = url.pathname;
+  if (isCacheableApi(path)) {
+    event.respondWith(apiNetworkFirst(request));
+    return;
+  }
+  if (path.indexOf('/api/') === 0 || LIVE.indexOf(path) !== -1) return;
+  if (request.mode === 'navigate') {
+    event.respondWith(networkFirst(request, '/index.html'));
+    return;
+  }
+  event.respondWith(staleWhileRevalidate(request));
 });
