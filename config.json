@@ -1,4 +1,4 @@
 {
-    "wsBaseUrl":  "https://shoppers-orders-clusters-surrounding.trycloudflare.com",
-    "apiBaseUrl":  "https://shoppers-orders-clusters-surrounding.trycloudflare.com/api"
+    "wsBaseUrl": "",
+    "apiBaseUrl": "https://xdpcxtcksrztrwqshwii.supabase.co/functions/v1/api"
 }
