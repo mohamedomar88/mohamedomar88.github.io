@@ -1,0 +1,40 @@
+{
+    "name": "القدس للزجاج",
+    "short_name": "القدس للزجاج",
+    "start_url": ".",
+    "scope": ".",
+    "display": "standalone",
+    "background_color": "#F3F6F9",
+    "theme_color": "#123A63",
+    "description": "النظام الداخلي لمؤسسة القدس للزجاج — تواصل، مقاسات، مشاريع وصيانات.",
+    "lang": "ar",
+    "dir": "rtl",
+    "orientation": "any",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}
