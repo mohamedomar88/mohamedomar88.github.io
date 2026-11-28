@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#123A63" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="القدس للزجاج" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="Icon-180.png" />
+    <title>تثبيت تطبيق القدس للزجاج</title>
+    <style>
+      :root {
+        --navy: #123a63;
+        --blue: #1d5a94;
+        --green: #2e7d32;
+        --surface: #f3f6f9;
+        --border: #dde4ec;
+        --text: #1f2933;
+        --muted: #6b7280;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--surface);
+        color: var(--text);
+        font-family: Tahoma, Arial, sans-serif;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 28px 16px calc(28px + env(safe-area-inset-bottom));
+      }
+      .card {
+        width: 100%;
+        max-width: 560px;
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 24px;
+        box-shadow: 0 10px 30px rgba(18, 58, 99, .08);
+      }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .logo {
+        width: 56px; height: 56px; border-radius: 14px;
+        background: #fff; border: 1px solid var(--border);
+        display: grid; place-items: center; flex: none; overflow: hidden;
+      }
+      .logo img { width: 100%; height: 100%; object-fit: contain; }
+      h1 { font-size: 22px; margin: 0; color: var(--navy); }
+      .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+      .lead { line-height: 1.9; margin: 18px 0; }
+      .actions { display: grid; gap: 10px; }
+      a.btn, button.btn {
+        display: block; width: 100%; text-align: center;
+        padding: 15px 18px; border-radius: 12px;
+        font-size: 16px; font-weight: bold; text-decoration: none;
+        border: 0; cursor: pointer; font-family: inherit;
+      }
+      .primary { background: var(--green); color: #fff; }
+      .secondary { background: var(--navy); color: #fff; }
+      .qr {
+        margin: 22px 0 8px; text-align: center;
+        background: #f8fafc; border: 1px dashed var(--border);
+        border-radius: 14px; padding: 16px;
+      }
+      .qr img { width: 210px; max-width: 70%; height: auto; image-rendering: pixelated; }
+      .qr p { color: var(--muted); font-size: 13px; line-height: 1.7; margin: 10px 0 0; }
+      .link { direction: ltr; unicode-bidi: isolate; font-family: Consolas, monospace; font-size: 12px; word-break: break-all; color: var(--blue); }
+      details {
+        border: 1px solid var(--border); border-radius: 12px;
+        padding: 12px 14px; margin-top: 10px; background: #fff;
+      }
+      summary { cursor: pointer; font-weight: bold; color: var(--navy); }
+      details p { line-height: 1.9; margin: 10px 0 0; color: var(--text); font-size: 14px; }
+      .tip {
+        background: #e8f5e9; border-right: 4px solid var(--green);
+        padding: 12px 14px; border-radius: 10px; margin: 16px 0 0;
+        line-height: 1.8; font-size: 14px;
+      }
+      .note {
+        margin-top: 18px; padding: 14px;
+        background: #e3f2fd; border-radius: 12px;
+        font-size: 13px; line-height: 1.9; color: #17456f;
+      }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">
+        <div class="logo">
+          <img src="icons/Icon-192.png" alt="شعار القدس للزجاج" />
+        </div>
+        <div>
+          <h1>القدس للزجاج</h1>
+          <div class="sub">AL QUDS GLASS — نظام الموظفين</div>
+        </div>
+      </div>
+
+      <p class="lead">
+        ثبّت التطبيق على جوالك <strong>مرة واحدة فقط</strong>، ثم افتحه من أي مكان
+        وسجّل الدخول برقم جوالك وكلمة المرور التي يرسلها المدير.
+      </p>
+
+      <div class="actions">
+        <button class="btn primary" id="installBtn" hidden>تثبيت التطبيق على الجوال</button>
+        <a class="btn secondary" href="/">فتح التطبيق مباشرة</a>
+      </div>
+
+      <div class="qr">
+        <img src="install-qr.png" alt="رمز QR لتثبيت التطبيق" />
+        <p>امسح الرمز بكاميرا الجوال، أو افتح الرابط:</p>
+        <div class="link" id="urlText">—</div>
+      </div>
+
+      <div class="tip" id="iosTip" hidden>
+        على <strong>iPhone / iPad</strong>: اضغط زر <strong>المشاركة</strong> في Safari ثم
+        <strong>«إضافة إلى الشاشة الرئيسية»</strong>. هذا هو مسار التثبيت الوحيد على iOS.
+      </div>
+
+      <details open>
+        <summary>أندرويد — خطوتان</summary>
+        <p>افتح هذا الرابط في <strong>Chrome</strong> ← اضغط زر «تثبيت التطبيق» أعلاه، أو قائمة ⋮ ← «تثبيت التطبيق / Add to Home Screen».</p>
+      </details>
+      <details>
+        <summary>iPhone / iPad</summary>
+        <p>افتح الرابط في <strong>Safari</strong> ← زر المشاركة ← «إضافة إلى الشاشة الرئيسية». تظهر أيقونة التطبيق على الشاشة.</p>
+      </details>
+      <details>
+        <summary>سجّل الدخول أول مرة</summary>
+        <p>رقم الجوال هو معرّفك (مثلاً 0567706330) وكلمة المرور يرسلها المدير. بعد الدخول غيّرها من صورة المستخدم ← «تغيير كلمة المرور».</p>
+      </details>
+
+      <div class="note">
+        بياناتك <strong>محفوظة في نظام المؤسسة على السيرفر</strong>، لا في الجوال.
+        أي جوال أو كمبيوتر تفتح منه التطبيق وتسجّل الدخول ترى نفس البيانات — لا يوجد ربط بجهاز معيّن.
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        var installBtn = document.getElementById('installBtn');
+        var deferred = null;
+
+        window.addEventListener('beforeinstallprompt', function (e) {
+          e.preventDefault();
+          deferred = e;
+          installBtn.hidden = false;
+        });
+
+        installBtn.addEventListener('click', async function () {
+          if (!deferred) { window.location.href = '/'; return; }
+          deferred.prompt();
+          var choice = await deferred.userChoice;
+          deferred = null;
+          installBtn.hidden = true;
+          if (choice && choice.outcome === 'accepted') window.location.href = '/';
+        });
+
+        window.addEventListener('appinstalled', function () {
+          installBtn.hidden = true;
+        });
+
+        var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (isIOS) document.getElementById('iosTip').hidden = false;
+
+        document.getElementById('urlText').textContent =
+          window.location.href.replace(/\/install\.html.*$/, '/');
+      })();
+    </script>
+  </body>
+</html>
