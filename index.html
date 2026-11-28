@@ -86,18 +86,27 @@
         if (!button) return;
         button.disabled = true;
         button.textContent = 'جارٍ التحديث...';
+        var finished = false;
+        function finish() {
+          if (finished) return;
+          finished = true;
+          if (latestVersion) localStorage.setItem(VERSION_KEY, latestVersion);
+          location.replace('/?updated=' + Date.now() + '#/');
+        }
         try {
-          // نُحدّث عامل الخدمة ولا نُلغيه كي تبقى نسخة العمل دون إنترنت محفوظة.
+          // ننتظر تفعيل عامل الخدمة الجديد قبل إعادة التحميل،
+          // وإلا سيُعاد تقديم الملفات القديمة من الذاكرة المؤقتة.
           if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('controllerchange', finish, { once: true });
             var reg = await navigator.serviceWorker.getRegistration();
             if (reg) {
               try { await reg.update(); } catch (e) {}
-              if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+              var worker = reg.waiting || reg.installing;
+              if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
             }
           }
         } catch (e) {}
-        if (latestVersion) localStorage.setItem(VERSION_KEY, latestVersion);
-        location.href = '/?updated=' + Date.now() + '#/';
+        setTimeout(finish, 2500);
       }
 
       async function checkVersion() {
