@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="النظام الداخلي لمؤسسة القدس للزجاج">
+  <meta name="theme-color" content="#123A63">
+
+  <!--
+    Uncomment the tag below to lay the app out underneath the parts of the
+    screen that the device obstructs, such as a display cutout, the rounded
+    corners of the screen, or a home indicator.
+
+    Without it, the browser keeps the app clear of them, and `SafeArea` and
+    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
+    screen, and it is up to the app to keep its own content out of the way,
+    which is what `SafeArea` is for.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="القدس للزجاج">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/Icon-180.png">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>القدس للزجاج</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+
+  <!-- زر تحديث التطبيق: يظهر تلقائياً عند نشر نسخة جديدة. -->
+  <script>
+    (function () {
+      var VERSION_KEY = 'quds_app_version';
+      var latestVersion = null;
+      var button = null;
+
+      function showButton() {
+        if (button) return;
+        button = document.createElement('button');
+        button.type = 'button';
+        button.id = 'quds-update-button';
+        button.textContent = '↻ تحديث التطبيق';
+        button.setAttribute('aria-label', 'تحديث التطبيق إلى أحدث نسخة');
+        button.style.cssText =
+          'position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:18px;' +
+          'z-index:2147483647;border:0;border-radius:999px;padding:13px 20px;' +
+          'background:#2e7d32;color:#fff;font:bold 15px Tahoma,Arial,sans-serif;' +
+          'box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;';
+        button.addEventListener('click', applyUpdate);
+        document.body.appendChild(button);
+      }
+
+      async function applyUpdate() {
+        if (!button) return;
+        button.disabled = true;
+        button.textContent = 'جارٍ التحديث...';
+        try {
+          // نُحدّث عامل الخدمة ولا نُلغيه كي تبقى نسخة العمل دون إنترنت محفوظة.
+          if ('serviceWorker' in navigator) {
+            var reg = await navigator.serviceWorker.getRegistration();
+            if (reg) {
+              try { await reg.update(); } catch (e) {}
+              if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+          }
+        } catch (e) {}
+        if (latestVersion) localStorage.setItem(VERSION_KEY, latestVersion);
+        location.href = '/?updated=' + Date.now() + '#/';
+      }
+
+      async function checkVersion() {
+        try {
+          var res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) return;
+          var data = await res.json();
+          var version = data.deployedAt || data.version || '';
+          if (!version) return;
+          var stored = localStorage.getItem(VERSION_KEY);
+          if (stored === null) {
+            localStorage.setItem(VERSION_KEY, version);
+            return;
+          }
+          if (stored !== version) {
+            latestVersion = version;
+            showButton();
+          }
+        } catch (e) {}
+      }
+
+      checkVersion();
+      setInterval(checkVersion, 20000);
+      window.addEventListener('focus', checkVersion);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) checkVersion();
+      });
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          reg.addEventListener('updatefound', function () {
+            var worker = reg.installing;
+            if (!worker) return;
+            worker.addEventListener('statechange', function () {
+              if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                showButton();
+              }
+            });
+          });
+        }).catch(function () {});
+      }
+    })();
+  </script>
+</body>
+</html>
