@@ -1,7 +1,7 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-11-28T18:02:32Z';
+var CACHE = 'quds-shell-2026-11-29T06:44:23Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
@@ -153,4 +153,34 @@ self.addEventListener('fetch', function (event) {
     return;
   }
   event.respondWith(shellFirst(request));
+});
+
+// إشعارات الدفع الفورية (الرسائل الجماعية / رسائل المحادثة).
+self.addEventListener('push', function (event) {
+  var payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = {}; }
+  var title = payload.title || 'القدس للزجاج';
+  var options = {
+    body: payload.body || '',
+    tag: payload.tag || 'quds-notification',
+    icon: '/icons/Icon-192.png',
+    badge: '/icons/Icon-180.png',
+    dir: 'rtl',
+    lang: 'ar',
+    data: { url: payload.url || '/' }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  var url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clients) {
+      for (var i = 0; i < clients.length; i++) {
+        if (clients[i].url.indexOf(url) !== -1) return clients[i].focus();
+      }
+      return self.clients.openWindow(url);
+    })
+  );
 });
