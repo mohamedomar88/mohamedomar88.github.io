@@ -119,6 +119,9 @@
         });
       };
 
+      window.qudsPushAvailable = function () {
+        return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+      };
       window.qudsPushUrlB64ToUint8Array = function (base64String) {
         var padding = '='.repeat((4 - base64String.length % 4) % 4);
         var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -229,6 +232,15 @@
       });
 
       if ('serviceWorker' in navigator) {
+        // نغمة التنبيه عند وصول إشعار فوري أثناء فتح التطبيق.
+        navigator.serviceWorker.addEventListener('message', function (event) {
+          if (event.data && event.data.type === 'quds-notification-sound') {
+            var audio = new Audio('/audio/notification.mp3');
+            audio.volume = 0.8;
+            var played = audio.play();
+            if (played && played.catch) played.catch(function () {});
+          }
+        });
         navigator.serviceWorker.ready.then(function (reg) {
           reg.addEventListener('updatefound', function () {
             var worker = reg.installing;
