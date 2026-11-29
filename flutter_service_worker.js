@@ -1,7 +1,7 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-11-29T16:41:36Z';
+var CACHE = 'quds-shell-2026-11-29T16:57:52Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
@@ -164,6 +164,8 @@ self.addEventListener('push', function (event) {
   var title = payload.title || 'القدس للزجاج';
   var isCall = String(payload.tag || '').indexOf('call-') === 0;
   var sound = isCall ? '/audio/ringtone.mp3' : '/audio/notification.mp3';
+  var room = String(payload.room || (isCall ? payload.tag : '') || '');
+  var callType = payload.callType === 'video' ? 'video' : 'audio';
   var options = {
     body: payload.body || '',
     tag: payload.tag || 'quds-notification',
@@ -171,11 +173,15 @@ self.addEventListener('push', function (event) {
     badge: '/icons/Icon-180.png',
     dir: 'rtl',
     lang: 'ar',
-    requireInteraction: false,
+    requireInteraction: isCall,
+    renotify: isCall,
     vibrate: isCall ? [400, 200, 400, 200, 400] : [180, 90, 180],
     sound: sound,
-    data: { url: payload.url || '/' }
+    data: { url: payload.url || '/', room: room, callType: callType }
   };
+  if (isCall) {
+    options.actions = [{ action: 'join', title: 'انضمام' }];
+  }
   event.waitUntil(
     (async function () {
       // إن كانت الصفحة مفتوحة نُشغّل النغمة داخلها؛ معظم متصفحات الجوال
@@ -191,13 +197,28 @@ self.addEventListener('push', function (event) {
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  var url = (event.notification.data && event.notification.data.url) || '/';
+  var data = event.notification.data || {};
+  var url = data.url || '/';
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clients) {
+    (async function () {
+      var clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      clients.forEach(function (client) {
+        client.postMessage({ type: 'quds-call-joined' });
+      });
+      // زر «انضمام» يفتح غرفة المكالمة مباشرة دون المرور على شاشة التطبيق.
+      if (event.action === 'join' && data.room) {
+        var video = data.callType === 'video';
+        var roomUrl = 'https://meet.jit.si/QudsGlass-' + encodeURIComponent(data.room) +
+          '?config.startWithAudioMuted=false' +
+          '&config.startWithVideoMuted=' + (video ? 'false' : 'true') +
+          '&config.prejoinPageEnabled=false';
+        await self.clients.openWindow(roomUrl);
+        return;
+      }
       for (var i = 0; i < clients.length; i++) {
         if (clients[i].url.indexOf(url) !== -1) return clients[i].focus();
       }
-      return self.clients.openWindow(url);
-    })
+      await self.clients.openWindow(url);
+    })()
   );
 });
