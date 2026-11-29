@@ -1,13 +1,14 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-11-29T08:12:39Z';
+var CACHE = 'quds-shell-2026-11-29T13:00:55Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
   '/index.html',
   '/manifest.json',
   '/favicon.png',
+  '/audio/notification.mp3',
   '/install.html',
   '/icons/Icon-180.png',
   '/icons/Icon-192.png',
@@ -167,9 +168,22 @@ self.addEventListener('push', function (event) {
     badge: '/icons/Icon-180.png',
     dir: 'rtl',
     lang: 'ar',
+    requireInteraction: false,
+    vibrate: [180, 90, 180],
+    sound: '/audio/notification.mp3',
     data: { url: payload.url || '/' }
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(
+    (async function () {
+      // إن كانت الصفحة مفتوحة نُشغّل النغمة داخلها؛ معظم متصفحات الجوال
+      // تشغّل صوت الإشعار الافتراضي للنظام عندما يكون التطبيق مغلقاً.
+      var clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      clients.forEach(function (client) {
+        client.postMessage({ type: 'quds-notification-sound' });
+      });
+      await self.registration.showNotification(title, options);
+    })()
+  );
 });
 
 self.addEventListener('notificationclick', function (event) {
