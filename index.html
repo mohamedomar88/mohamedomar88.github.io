@@ -152,6 +152,22 @@
         var subscription = await registration.pushManager.getSubscription();
         if (subscription) await subscription.unsubscribe();
       };
+      // رنين المكالمة داخل التطبيق: يبدأ من تفاعل المستخدم ويستمر حتى الإنهاء.
+      window.qudsRingtoneStart = function () {
+        if (!window.qudsRingtoneAudio) {
+          window.qudsRingtoneAudio = new Audio('/audio/ringtone.mp3');
+          window.qudsRingtoneAudio.loop = true;
+          window.qudsRingtoneAudio.volume = 0.9;
+        }
+        var played = window.qudsRingtoneAudio.play();
+        if (played && played.catch) played.catch(function () {});
+      };
+      window.qudsRingtoneStop = function () {
+        var audio = window.qudsRingtoneAudio;
+        if (!audio) return;
+        audio.pause();
+        audio.currentTime = 0;
+      };
     })();
   </script>
 
@@ -235,8 +251,8 @@
         // نغمة التنبيه عند وصول إشعار فوري أثناء فتح التطبيق.
         navigator.serviceWorker.addEventListener('message', function (event) {
           if (event.data && event.data.type === 'quds-notification-sound') {
-            var audio = new Audio('/audio/notification.mp3');
-            audio.volume = 0.8;
+            var audio = new Audio(event.data.sound || '/audio/notification.mp3');
+            audio.volume = event.data.sound ? 0.9 : 0.8;
             var played = audio.play();
             if (played && played.catch) played.catch(function () {});
           }
