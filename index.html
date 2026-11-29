@@ -256,6 +256,9 @@
             var played = audio.play();
             if (played && played.catch) played.catch(function () {});
           }
+          if (event.data && event.data.type === 'quds-call-joined') {
+            window.qudsRingtoneStop();
+          }
         });
         navigator.serviceWorker.ready.then(function (reg) {
           reg.addEventListener('updatefound', function () {
