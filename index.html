@@ -241,7 +241,8 @@
       }
 
       checkVersion();
-      setInterval(checkVersion, 20000);
+      // لا نفحص الإصدار كل ثانية؛ الفحص عند العودة للتطبيق يكفي،
+      // ويُكمله حدث updatefound الخاص بعامل الخدمة أدناه.
       window.addEventListener('focus', checkVersion);
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) checkVersion();
@@ -258,6 +259,9 @@
           }
           if (event.data && event.data.type === 'quds-call-joined') {
             window.qudsRingtoneStop();
+          }
+          if (event.data && event.data.type === 'quds-navigate') {
+            location.href = event.data.url;
           }
         });
         navigator.serviceWorker.ready.then(function (reg) {
