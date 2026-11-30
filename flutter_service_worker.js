@@ -1,7 +1,7 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-11-29T16:57:52Z';
+var CACHE = 'quds-shell-2026-11-30T12:58:36Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
@@ -54,20 +54,23 @@ self.addEventListener('message', function (event) {
   if (event.data.type === 'CLEAR_DATA') caches.delete(DATA_CACHE);
 });
 
-async function networkFirst(request, fallback) {
+// نُقدّم النسخة المحفوظة فوراً ونُحدّثها في الخلفية؛ اسم الذاكرة يتغير مع كل
+// نشر، لذلك لا خطر من عرض نسخة قديمة بعد تفعيل عامل الخدمة الجديد.
+async function networkFirst(request, fallback, event) {
   var cache = await caches.open(CACHE);
-  try {
-    var response = await fetch(request);
+  var cached = await cache.match(request) || await cache.match(fallback);
+  var updating = fetch(request).then(function (response) {
     if (response && response.ok) cache.put(request, response.clone());
     return response;
-  } catch (e) {
-    var cached = await cache.match(request) || await cache.match(fallback);
-    if (cached) return cached;
-    return new Response('لا يوجد اتصال، ولم تُحفظ نسخة من هذه الصفحة بعد.', {
-      status: 503,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-    });
+  }).catch(function () { return cached; });
+  if (cached) {
+    event.waitUntil(updating);
+    return cached;
   }
+  return await updating || new Response('لا يوجد اتصال، ولم تُحفظ نسخة من هذه الصفحة بعد.', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+  });
 }
 
 // آخر بيانات مقروءة تبقى متاحة على الجوال عند انقطاع الشبكة.
@@ -119,23 +122,23 @@ async function apiNetworkFirst(request) {
   }
 }
 
-// ملفات التطبيق (main.dart.js وغيرها) تُجلب من الشبكة أولاً عند وجود اتصال،
-// والنسخة المحفوظة تُستخدم فقط عند انقطاع الاتصال. هذا يمنع عرض نسخة قديمة
-// من التطبيق بعد نشر تحديث حتى لو لم يتغير زر التحديث بعد.
-async function shellFirst(request) {
+// ملفات التطبيق (main.dart.js وغيرها) تُقدَّم من الذاكرة فوراً ثم تُحدَّث في
+// الخلفية. هذا يمنع انتظار حزمة 4 ميغابايت في كل فتح للتطبيق.
+async function shellFirst(request, event) {
   var cache = await caches.open(CACHE);
-  try {
-    var response = await fetch(request);
+  var cached = await cache.match(request);
+  var updating = fetch(request).then(function (response) {
     if (response && response.ok) cache.put(request, response.clone());
     return response;
-  } catch (e) {
-    var cached = await cache.match(request);
-    if (cached) return cached;
-    return new Response('لا يوجد اتصال، ولم تُحفظ نسخة من هذا الملف بعد.', {
-      status: 503,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-    });
+  }).catch(function () { return cached; });
+  if (cached) {
+    event.waitUntil(updating);
+    return cached;
   }
+  return await updating || new Response('لا يوجد اتصال، ولم تُحفظ نسخة من هذا الملف بعد.', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+  });
 }
 
 self.addEventListener('fetch', function (event) {
@@ -151,10 +154,10 @@ self.addEventListener('fetch', function (event) {
   }
   if (path.indexOf('/api/') === 0 || LIVE.indexOf(path) !== -1) return;
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, '/index.html'));
+    event.respondWith(networkFirst(request, '/index.html', event));
     return;
   }
-  event.respondWith(shellFirst(request));
+  event.respondWith(shellFirst(request, event));
 });
 
 // إشعارات الدفع الفورية (الرسائل الجماعية / رسائل المحادثة).
@@ -166,6 +169,11 @@ self.addEventListener('push', function (event) {
   var sound = isCall ? '/audio/ringtone.mp3' : '/audio/notification.mp3';
   var room = String(payload.room || (isCall ? payload.tag : '') || '');
   var callType = payload.callType === 'video' ? 'video' : 'audio';
+  var targetUrl = payload.url || '/';
+  if (isCall) {
+    targetUrl += (targetUrl.indexOf('?') === -1 ? '?' : '&') +
+      'join=1&type=' + callType;
+  }
   var options = {
     body: payload.body || '',
     tag: payload.tag || 'quds-notification',
@@ -177,7 +185,7 @@ self.addEventListener('push', function (event) {
     renotify: isCall,
     vibrate: isCall ? [400, 200, 400, 200, 400] : [180, 90, 180],
     sound: sound,
-    data: { url: payload.url || '/', room: room, callType: callType }
+    data: { url: targetUrl, room: room, callType: callType }
   };
   if (isCall) {
     options.actions = [{ action: 'join', title: 'انضمام' }];
@@ -202,19 +210,16 @@ self.addEventListener('notificationclick', function (event) {
   event.waitUntil(
     (async function () {
       var clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      var navigated = false;
       clients.forEach(function (client) {
         client.postMessage({ type: 'quds-call-joined' });
+        // المكالمة تُفتح داخل التطبيق نفسه، لا في تطبيق/تبويب خارجي.
+        if (data.room) {
+          client.postMessage({ type: 'quds-navigate', url: url });
+          navigated = true;
+        }
       });
-      // زر «انضمام» يفتح غرفة المكالمة مباشرة دون المرور على شاشة التطبيق.
-      if (event.action === 'join' && data.room) {
-        var video = data.callType === 'video';
-        var roomUrl = 'https://meet.jit.si/QudsGlass-' + encodeURIComponent(data.room) +
-          '?config.startWithAudioMuted=false' +
-          '&config.startWithVideoMuted=' + (video ? 'false' : 'true') +
-          '&config.prejoinPageEnabled=false';
-        await self.clients.openWindow(roomUrl);
-        return;
-      }
+      if (navigated) return;
       for (var i = 0; i < clients.length; i++) {
         if (clients[i].url.indexOf(url) !== -1) return clients[i].focus();
       }
