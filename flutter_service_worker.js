@@ -1,7 +1,7 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-11-30T13:06:58Z';
+var CACHE = 'quds-shell-2026-12-01T07:14:21Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
