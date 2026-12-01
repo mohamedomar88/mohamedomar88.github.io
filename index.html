@@ -49,6 +49,36 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!-- Flutter web ينشئ حقول الدخول ديناميكياً؛ نضبط أسماء الحقول وسمات
+       التعبئة التلقائية القياسية حتى تتعرف عليها المتصفحات ومديرو كلمات المرور. -->
+  <script>
+    (function () {
+      function setAttr(input, key, value) {
+        if (input.getAttribute(key) !== value) input.setAttribute(key, value);
+      }
+      function normalize(input) {
+        var autocomplete = (input.getAttribute('autocomplete') || '').toLowerCase();
+        if (autocomplete.indexOf('username') >= 0 || (input.name || '').indexOf('user') >= 0) {
+          setAttr(input, 'name', 'username');
+          setAttr(input, 'autocomplete', 'username');
+        } else if (autocomplete.indexOf('current-password') >= 0 ||
+                   autocomplete.indexOf('new-password') >= 0 ||
+                   input.type === 'password') {
+          setAttr(input, 'name', 'password');
+          setAttr(input, 'type', 'password');
+          setAttr(input, 'autocomplete', 'current-password');
+        }
+      }
+      function scan() {
+        document.querySelectorAll('input').forEach(normalize);
+      }
+      new MutationObserver(scan).observe(document.body, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['autocomplete', 'type', 'name']
+      });
+      scan();
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
@@ -167,6 +197,17 @@
         if (!audio) return;
         audio.pause();
         audio.currentTime = 0;
+      };
+      // تُستدعى عند الخروج لمسح نسخ البيانات المحفوظة في عامل الخدمة.
+      window.qudsClearOfflineData = function () {
+        if ('caches' in window) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (key) { caches.delete(key); });
+          }).catch(function () {});
+        }
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_DATA' });
+        }
       };
     })();
   </script>
