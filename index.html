@@ -337,6 +337,29 @@
         } catch (e) {}
       }
 
+      // ضمان الوصول للنسخة الجديدة: إذا تغيّر إصدار النشر وكان المتصفح
+      // تحت سيطرة عامل خدمة قديم، نمسح ملفات الكاش ثم نعيد التحميل مرة واحدة.
+      // الإصدار يُحفظ قبل إعادة التحميل، فلا تتكرر العملية.
+      async function enforceBuild() {
+        try {
+          var res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) return;
+          var data = await res.json();
+          var build = data.deployedAt || data.version || '';
+          if (!build) return;
+          var stored = localStorage.getItem('quds_build_id');
+          if (stored === build) return;
+          localStorage.setItem('quds_build_id', build);
+          // الزائر الجديد بلا عامل خدمة لا يحتاج مسحاً أو إعادة تحميل.
+          if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
+          if (window.caches && caches.keys) {
+            var keys = await caches.keys();
+            await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }
+          location.replace('/?build=' + encodeURIComponent(build) + '#/');
+        } catch (e) {}
+      }
+
       // فحص دوري لعامل الخدمة، حتى لا يبقى المستخدم على نسخة قديمة
       // إن تُركت الصفحة مفتوحة أياماً على الهاتف.
       var lastSwCheck = 0;
@@ -353,6 +376,7 @@
       }
 
       checkVersion();
+      enforceBuild();
       checkForSwUpdate(true);
       // لا نفحص الإصدار كل ثانية؛ الفحص عند العودة للتطبيق يكفي،
       // ويُكمله حدث updatefound الخاص بعامل الخدمة أدناه.
