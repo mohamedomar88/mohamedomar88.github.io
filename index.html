@@ -182,10 +182,11 @@
         if (!window.isSecureContext) return 'insecure';
         if (!('serviceWorker' in navigator)) return 'no-sw';
         if (!('Notification' in window)) return 'no-notification';
+        // على iPhone لا يعمل Web Push إلا بعد التثبيت، حتى لو كان PushManager موجوداً.
+        if (window.qudsPushIsIos() && !window.qudsPushIsStandalone()) return 'ios-install';
         if (!('PushManager' in window)) {
           return window.qudsPushIsIos() ? 'ios-old' : 'no-push';
         }
-        if (window.qudsPushIsIos() && !window.qudsPushIsStandalone()) return 'ios-install';
         return '';
       };
       window.qudsPushSubscribe = async function (publicKey) {
@@ -271,6 +272,7 @@
       var VERSION_KEY = 'quds_app_version';
       var latestVersion = null;
       var button = null;
+      var updating = false;
 
       function showButton() {
         if (button) return;
@@ -290,6 +292,7 @@
 
       async function applyUpdate() {
         if (!button) return;
+        updating = true;
         button.disabled = true;
         button.textContent = 'جارٍ التحديث...';
         var finished = false;
@@ -334,15 +337,48 @@
         } catch (e) {}
       }
 
+      // فحص دوري لعامل الخدمة، حتى لا يبقى المستخدم على نسخة قديمة
+      // إن تُركت الصفحة مفتوحة أياماً على الهاتف.
+      var lastSwCheck = 0;
+      function checkForSwUpdate(force) {
+        if (!('serviceWorker' in navigator)) return;
+        var now = Date.now();
+        if (!force && now - lastSwCheck < 300000) return;
+        lastSwCheck = now;
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (!reg) return;
+          if (reg.waiting) showButton();
+          reg.update().catch(function () {});
+        }).catch(function () {});
+      }
+
       checkVersion();
+      checkForSwUpdate(true);
       // لا نفحص الإصدار كل ثانية؛ الفحص عند العودة للتطبيق يكفي،
       // ويُكمله حدث updatefound الخاص بعامل الخدمة أدناه.
-      window.addEventListener('focus', checkVersion);
+      window.addEventListener('focus', function () {
+        checkVersion();
+        checkForSwUpdate(false);
+      });
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden) checkVersion();
+        if (!document.hidden) {
+          checkVersion();
+          checkForSwUpdate(false);
+        }
       });
 
       if ('serviceWorker' in navigator) {
+        // إن كان الصفحة تحت سيطرة عامل خدمة قديم ثم فُعّل الجديد، نعيد التحميل
+        // مرة واحدة تلقائياً لتظهر النسخة الجديدة دون تدخل المستخدم.
+        var hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!hadController || updating) return;
+          try {
+            if (sessionStorage.getItem('quds_sw_reloaded') === '1') return;
+            sessionStorage.setItem('quds_sw_reloaded', '1');
+          } catch (e) {}
+          location.replace('/?updated=' + Date.now() + '#/');
+        });
         // نغمة التنبيه عند وصول إشعار فوري أثناء فتح التطبيق.
         navigator.serviceWorker.addEventListener('message', function (event) {
           if (event.data && event.data.type === 'quds-notification-sound') {
