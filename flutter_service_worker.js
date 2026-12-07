@@ -1,7 +1,7 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-12-07T08:42:22Z';
+var CACHE = 'quds-shell-2026-12-07T08:45:17Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
@@ -38,12 +38,22 @@ self.addEventListener('activate', function (event) {
   event.waitUntil(
     (async function () {
       var keys = await caches.keys();
+      var hadOldShell = false;
       for (var i = 0; i < keys.length; i++) {
         var staleShell = keys[i].indexOf('quds-shell-') === 0 && keys[i] !== CACHE;
         var oldData = keys[i].indexOf('quds-data-v') === 0 && keys[i] !== DATA_CACHE;
+        if (staleShell) hadOldShell = true;
         if (staleShell || oldData) await caches.delete(keys[i]);
       }
       await self.clients.claim();
+      // عند استبدال نسخة قديمة، نعيد تحميل النوافذ المفتوحة مرة واحدة
+      // حتى لا يبقى الموظف على واجهة قديمة بعد النشر.
+      if (hadOldShell) {
+        var windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (var j = 0; j < windows.length; j++) {
+          try { await windows[j].navigate(windows[j].url); } catch (e) {}
+        }
+      }
     })()
   );
 });
@@ -54,23 +64,22 @@ self.addEventListener('message', function (event) {
   if (event.data.type === 'CLEAR_DATA') caches.delete(DATA_CACHE);
 });
 
-// نُقدّم النسخة المحفوظة فوراً ونُحدّثها في الخلفية؛ اسم الذاكرة يتغير مع كل
-// نشر، لذلك لا خطر من عرض نسخة قديمة بعد تفعيل عامل الخدمة الجديد.
+// الصفحات تُجلب من الشبكة أولاً فعلياً حتى تصل أحدث نسخة فوراً؛
+// لا نعرض نسخة محفوظة إلا عند انقطاع الاتصال.
 async function networkFirst(request, fallback, event) {
   var cache = await caches.open(CACHE);
-  var cached = await cache.match(request) || await cache.match(fallback);
-  var updating = fetch(request).then(function (response) {
+  try {
+    var response = await fetch(request);
     if (response && response.ok) cache.put(request, response.clone());
     return response;
-  }).catch(function () { return cached; });
-  if (cached) {
-    event.waitUntil(updating);
-    return cached;
+  } catch (e) {
+    var cached = await cache.match(request) || await cache.match(fallback);
+    if (cached) return cached;
+    return new Response('لا يوجد اتصال، ولم تُحفظ نسخة من هذه الصفحة بعد.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+    });
   }
-  return await updating || new Response('لا يوجد اتصال، ولم تُحفظ نسخة من هذه الصفحة بعد.', {
-    status: 503,
-    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-  });
 }
 
 // آخر بيانات مقروءة تبقى متاحة على الجوال عند انقطاع الشبكة.
