@@ -347,6 +347,24 @@
           if (subscription) await subscription.unsubscribe();
         } catch (e) {}
       };
+      // شارة العدد على أيقونة التطبيق المثبت على الشاشة الرئيسية (Badging API).
+      // المتصفحات غير الداعمة تتجاهلها بصمت؛ والعدد الدقيق يأتي من الخادم.
+      window.qudsSetAppBadge = async function (count) {
+        try {
+          if (typeof navigator.setAppBadge !== 'function') return false;
+          var n = Math.max(0, Math.floor(Number(count) || 0));
+          if (n > 0) {
+            await navigator.setAppBadge(n);
+          } else if (typeof navigator.clearAppBadge === 'function') {
+            await navigator.clearAppBadge();
+          } else {
+            await navigator.setAppBadge(0);
+          }
+          return true;
+        } catch (e) {
+          return false;
+        }
+      };
       // تحديث قسري: يحدّث عامل الخدمة ويمسح ذاكرة الملفات القديمة ثم يعيد التحميل.
       // لا يمسح localStorage/sessionStorage، فتبقى الجلسة و«تذكرني» سليمة.
       window.qudsForceUpdate = async function () {

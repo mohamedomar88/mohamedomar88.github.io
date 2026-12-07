@@ -1,7 +1,7 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-12-07T09:20:09Z';
+var CACHE = 'quds-shell-2026-12-07T09:27:50Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
@@ -208,6 +208,11 @@ self.addEventListener('push', function (event) {
         client.postMessage({ type: 'quds-notification-sound', sound: sound });
       });
       await self.registration.showNotification(title, options);
+      // شارة على أيقونة التطبيق المثبت: تزيد بواحد مع كل دفع وارد.
+      // العدد الدقيق من الخادم يصححها عند فتح التطبيق.
+      try {
+        if (typeof navigator.setAppBadge === 'function') await navigator.setAppBadge();
+      } catch (e) {}
     })()
   );
 });
