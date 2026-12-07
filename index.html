@@ -244,14 +244,48 @@
           if (permission !== 'granted') {
             return pushError('not-allowed', 'لم يتم السماح بالإشعارات بعد. في نافذة المتصفح اختر «سماح» ثم أعد تشغيل المفتاح.');
           }
-          var registration = await Promise.race([
-            navigator.serviceWorker.ready,
-            new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 10000); })
-          ]);
-          if (!registration || !registration.pushManager) {
-            return pushError('sw-not-ready', 'لم يجهز عامل الخدمة بعد. أغلق التطبيق وافتحه مجدداً، أو اضغط «تحديث التطبيق» ثم أعد المحاولة.');
+          // ننتظر عامل خدمة نشطاً فعلياً عبر getRegistration + مراقبة الحالة،
+          // لأن serviceWorker.ready قد لا يحسم أبداً على Safari أو أثناء التحميل البطيء.
+          async function waitForActiveRegistration(timeoutMs) {
+            var reg = null;
+            try { reg = await navigator.serviceWorker.getRegistration(); } catch (e) {}
+            if (!reg && typeof navigator.serviceWorker.register === 'function') {
+              try {
+                reg = await navigator.serviceWorker.register('/flutter_service_worker.js', { scope: '/' });
+              } catch (e) { return null; }
+            }
+            if (!reg) return null;
+            var deadline = Date.now() + timeoutMs;
+            while (!reg.active && Date.now() < deadline) {
+              if (reg.waiting) {
+                try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+              }
+              await new Promise(function (resolve) {
+                var worker = reg.installing || reg.waiting;
+                var finished = false;
+                function done() { if (!finished) { finished = true; resolve(); } }
+                if (worker && worker.addEventListener) {
+                  worker.addEventListener('statechange', function () {
+                    if (worker.state === 'activated' || worker.state === 'redundant') done();
+                  });
+                }
+                setTimeout(done, 400);
+              });
+              try {
+                var fresh = await navigator.serviceWorker.getRegistration();
+                if (fresh) reg = fresh;
+              } catch (e) {}
+            }
+            return reg;
           }
-          var subscription = await registration.pushManager.getSubscription();
+          var registration = await waitForActiveRegistration(15000);
+          if (!registration || !registration.pushManager) {
+            return pushError('sw-not-ready', 'لم يجهز عامل الخدمة على هذا الجهاز بعد. أغلق التطبيق تماماً وافتحه مجدداً، ثم أعد تشغيل مفتاح الإشعارات. إن تكرر الأمر فاضغط «تحديث التطبيق» أولاً.');
+          }
+          var subscription = null;
+          try {
+            subscription = await registration.pushManager.getSubscription();
+          } catch (e) { subscription = null; }
           if (subscription) {
             var existing = subscription.options && subscription.options.applicationServerKey
               ? new Uint8Array(subscription.options.applicationServerKey) : null;
@@ -264,16 +298,33 @@
             }
           }
           if (!subscription) {
-            subscription = await registration.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: keyBytes
-            });
+            try {
+              subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: keyBytes
+              });
+            } catch (subError) {
+              var subMsg = (subError && subError.message) ? String(subError.message) : String(subError);
+              if (!/service worker|invalidstate|no active|abort/i.test(subMsg)) throw subError;
+              // عامل الخدمة لم يكن نشطاً بعد: ننتظر مجدداً ثم نحاول مرة أخيرة.
+              registration = await waitForActiveRegistration(10000);
+              if (!registration || !registration.pushManager) {
+                return pushError('sw-not-ready', 'لم يجهز عامل الخدمة على هذا الجهاز بعد. أغلق التطبيق تماماً وافتحه مجدداً، ثم أعد تشغيل مفتاح الإشعارات. إن تكرر الأمر فاضغط «تحديث التطبيق» أولاً.');
+              }
+              subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: keyBytes
+              });
+            }
           }
           return JSON.stringify(subscription.toJSON());
         } catch (e) {
           var msg = (e && e.message) ? String(e.message) : String(e);
           if (/denied|permission/i.test(msg)) {
             return pushError('denied', 'رفض المتصفح اشتراك الإشعارات. تحقق من السماح للإشعارات لهذا الموقع ثم أعد المحاولة.');
+          }
+          if (/service worker|invalidstate|no active/i.test(msg)) {
+            return pushError('sw-not-ready', 'لم يجهز عامل الخدمة على هذا الجهاز بعد. أغلق التطبيق تماماً وافتحه مجدداً، ثم أعد تشغيل مفتاح الإشعارات. إن تكرر الأمر فاضغط «تحديث التطبيق» أولاً.');
           }
           if (/vapid|applicationServerKey|InvalidAccessError/i.test(msg)) {
             return pushError('bad-key', 'اشتراك المتصفح لا يطابق مفتاح الإشعارات الحالي. اضغط «تحديث التطبيق» ثم أعد المحاولة.');
@@ -283,9 +334,18 @@
       };
       window.qudsPushUnsubscribe = async function () {
         if (!('serviceWorker' in navigator)) return;
-        var registration = await navigator.serviceWorker.ready;
-        var subscription = await registration.pushManager.getSubscription();
-        if (subscription) await subscription.unsubscribe();
+        try {
+          var registration = await navigator.serviceWorker.getRegistration();
+          if (!registration) {
+            registration = await Promise.race([
+              navigator.serviceWorker.ready,
+              new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 3000); })
+            ]);
+          }
+          if (!registration || !registration.pushManager) return;
+          var subscription = await registration.pushManager.getSubscription();
+          if (subscription) await subscription.unsubscribe();
+        } catch (e) {}
       };
       // تحديث قسري: يحدّث عامل الخدمة ويمسح ذاكرة الملفات القديمة ثم يعيد التحميل.
       // لا يمسح localStorage/sessionStorage، فتبقى الجلسة و«تذكرني» سليمة.
