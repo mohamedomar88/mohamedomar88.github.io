@@ -163,10 +163,36 @@
       window.qudsPushPermission = function () {
         return ('Notification' in window) ? Notification.permission : 'unsupported';
       };
-      window.qudsPushRequestPermission = function () {
+      // طلب إذن متوافق مع المتصفحات الحديثة (Promise) والقديمة (callback مثل Safari).
+      // يُرجع دائماً حالة الإذن الحالية ولا يرفض الوعود أبداً.
+      window.qudsPushRequestPermissionCompat = function () {
         if (!('Notification' in window)) return Promise.resolve('unsupported');
-        if (Notification.permission === 'granted') return Promise.resolve('granted');
-        return Notification.requestPermission();
+        if (Notification.permission === 'granted' || Notification.permission === 'denied') {
+          return Promise.resolve(Notification.permission);
+        }
+        return new Promise(function (resolve) {
+          var done = false;
+          function finish(p) {
+            if (done) return;
+            done = true;
+            resolve(typeof p === 'string' && p ? p : Notification.permission);
+          }
+          try {
+            var r = Notification.requestPermission(function (p) { finish(p); });
+            if (r && typeof r.then === 'function') {
+              r.then(function (p) { finish(p); }).catch(function () { finish(Notification.permission); });
+            } else if (typeof r === 'string') {
+              finish(r);
+            }
+            // مهلة طويلة جداً: لا نقطع قرار المستخدم وهو يقرأ نافذة الإذن.
+            setTimeout(function () { finish(Notification.permission); }, 120000);
+          } catch (e) {
+            finish(Notification.permission);
+          }
+        });
+      };
+      window.qudsPushRequestPermission = function () {
+        return window.qudsPushRequestPermissionCompat();
       };
       window.qudsPushIsIos = function () {
         var ua = navigator.userAgent || '';
@@ -190,25 +216,70 @@
         return '';
       };
       window.qudsPushSubscribe = async function (publicKey) {
-        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-          throw new Error('إشعارات الدفع غير مدعومة في هذا المتصفح');
+        // لا نرمي أخطاءً أبداً: نرجع JSON يحمل سبباً عربياً واضحاً حتى يعرضه التطبيق.
+        function pushError(code, message) {
+          return JSON.stringify({ error: code, message: message });
         }
-        // على iPhone لا يعمل Web Push إلا بعد تثبيت التطبيق على الشاشة الرئيسية.
-        if (window.qudsPushIsIos() && !window.qudsPushIsStandalone()) {
-          throw new Error('على iPhone أضف التطبيق إلى الشاشة الرئيسية أولاً، ثم افتحه من الأيقونة وفعّل الإشعارات');
+        try {
+          if (!window.isSecureContext) {
+            return pushError('insecure', 'الإشعارات تعمل فقط عبر اتصال آمن HTTPS. افتح التطبيق من رابطه الرسمي.');
+          }
+          if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+            return pushError('unsupported', 'هذا المتصفح لا يدعم إشعارات الويب. استخدم Chrome أو Edge على Android أو الكمبيوتر.');
+          }
+          // على iPhone لا يعمل Web Push إلا بعد تثبيت التطبيق على الشاشة الرئيسية.
+          if (window.qudsPushIsIos() && !window.qudsPushIsStandalone()) {
+            return pushError('ios-install', 'على iPhone أضف التطبيق إلى الشاشة الرئيسية أولاً من زر المشاركة، ثم افتحه من الأيقونة وفعّل الإشعارات');
+          }
+          var keyBytes = null;
+          try { keyBytes = window.qudsPushUrlB64ToUint8Array(String(publicKey || '')); } catch (e) {}
+          if (!keyBytes || keyBytes.length !== 65) {
+            return pushError('bad-key', 'مفتاح الإشعارات الوارد من الخادم غير صالح. أعد المحاولة بعد قليل أو اضغط «تحديث التطبيق».');
+          }
+          var permission = Notification.permission;
+          if (permission !== 'granted') permission = await window.qudsPushRequestPermissionCompat();
+          if (permission === 'denied') {
+            return pushError('denied', 'الإشعارات محظورة لهذا الموقع. اسمح بها من أيقونة القفل بجانب العنوان ثم أعد المحاولة.');
+          }
+          if (permission !== 'granted') {
+            return pushError('not-allowed', 'لم يتم السماح بالإشعارات بعد. في نافذة المتصفح اختر «سماح» ثم أعد تشغيل المفتاح.');
+          }
+          var registration = await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 10000); })
+          ]);
+          if (!registration || !registration.pushManager) {
+            return pushError('sw-not-ready', 'لم يجهز عامل الخدمة بعد. أغلق التطبيق وافتحه مجدداً، أو اضغط «تحديث التطبيق» ثم أعد المحاولة.');
+          }
+          var subscription = await registration.pushManager.getSubscription();
+          if (subscription) {
+            var existing = subscription.options && subscription.options.applicationServerKey
+              ? new Uint8Array(subscription.options.applicationServerKey) : null;
+            var sameKey = !!existing && existing.length === keyBytes.length &&
+              existing.every(function (v, i) { return v === keyBytes[i]; });
+            if (!sameKey) {
+              // اشتراك قديم بمفتاح مختلف لن يستقبل دفعاً من مفتاحنا الحالي.
+              try { await subscription.unsubscribe(); } catch (e) {}
+              subscription = null;
+            }
+          }
+          if (!subscription) {
+            subscription = await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: keyBytes
+            });
+          }
+          return JSON.stringify(subscription.toJSON());
+        } catch (e) {
+          var msg = (e && e.message) ? String(e.message) : String(e);
+          if (/denied|permission/i.test(msg)) {
+            return pushError('denied', 'رفض المتصفح اشتراك الإشعارات. تحقق من السماح للإشعارات لهذا الموقع ثم أعد المحاولة.');
+          }
+          if (/vapid|applicationServerKey|InvalidAccessError/i.test(msg)) {
+            return pushError('bad-key', 'اشتراك المتصفح لا يطابق مفتاح الإشعارات الحالي. اضغط «تحديث التطبيق» ثم أعد المحاولة.');
+          }
+          return pushError('subscribe-failed', 'تعذّر اشتراك المتصفح في الإشعارات (' + msg.slice(0, 120) + '). أعد المحاولة بعد قليل.');
         }
-        var permission = Notification.permission;
-        if (permission !== 'granted') permission = await Notification.requestPermission();
-        if (permission !== 'granted') throw new Error('لم يتم السماح بالإشعارات');
-        var registration = await navigator.serviceWorker.ready;
-        var subscription = await registration.pushManager.getSubscription();
-        if (!subscription) {
-          subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: window.qudsPushUrlB64ToUint8Array(publicKey)
-          });
-        }
-        return JSON.stringify(subscription.toJSON());
       };
       window.qudsPushUnsubscribe = async function () {
         if (!('serviceWorker' in navigator)) return;
