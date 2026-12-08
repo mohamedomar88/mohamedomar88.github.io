@@ -1,7 +1,7 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-12-08T07:09:03Z';
+var CACHE = 'quds-shell-2026-12-08T07:47:07Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
@@ -179,7 +179,7 @@ self.addEventListener('push', function (event) {
   var room = String(payload.room || (isCall ? payload.tag : '') || '');
   var callType = payload.callType === 'video' ? 'video' : 'audio';
   var targetUrl = payload.url || '/';
-  if (isCall) {
+  if (isCall && targetUrl.indexOf('join=') === -1) {
     targetUrl += (targetUrl.indexOf('?') === -1 ? '?' : '&') +
       'join=1&type=' + callType;
   }

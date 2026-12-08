@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="النظام الداخلي لمؤسسة القدس للزجاج">
+  <meta name="theme-color" content="#123A63">
+
+  <!--
+    Uncomment the tag below to lay the app out underneath the parts of the
+    screen that the device obstructs, such as a display cutout, the rounded
+    corners of the screen, or a home indicator.
+
+    Without it, the browser keeps the app clear of them, and `SafeArea` and
+    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
+    screen, and it is up to the app to keep its own content out of the way,
+    which is what `SafeArea` is for.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="القدس للزجاج">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/Icon-180.png">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>القدس للزجاج</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- تدفئة اتصالات الخلفية والوسائط قبل الحاجة إليها: فتح أسرع للمحادثات والمكالمات -->
+  <link rel="preconnect" href="https://xdpcxtcksrztrwqshwii.supabase.co">
+  <link rel="preconnect" href="https://meet.jit.si" crossorigin>
+  <link rel="dns-prefetch" href="https://xdpcxtcksrztrwqshwii.supabase.co">
+  <link rel="dns-prefetch" href="https://meet.jit.si">
+  <script>
+    // روابط إشعارات قديمة بصيغة مسار (/calls) تصل هنا عبر صفحة 404 الاحتياطية؛
+    // نحوّلها فوراً إلى صيغة التطبيق (#/calls) حتى لا تظهر صفحة خطأ GitHub.
+    (function () {
+      try {
+        var p = location.pathname;
+        if (/^\/(calls|chat|settings|employees|locations|measurements|projects|maintenance|installation|documents|reports|admin|rules)(\/|$)/.test(p)) {
+          location.replace('/#' + p + location.search);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <!-- Flutter web ينشئ حقول الدخول ديناميكياً؛ نضبط أسماء الحقول وسمات
+       التعبئة التلقائية القياسية حتى تتعرف عليها المتصفحات ومديرو كلمات المرور. -->
+  <script>
+    (function () {
+      function setAttr(input, key, value) {
+        if (input.getAttribute(key) !== value) input.setAttribute(key, value);
+      }
+      function normalize(input) {
+        var autocomplete = (input.getAttribute('autocomplete') || '').toLowerCase();
+        if (autocomplete.indexOf('username') >= 0 || (input.name || '').indexOf('user') >= 0) {
+          setAttr(input, 'name', 'username');
+          setAttr(input, 'autocomplete', 'username');
+        } else if (autocomplete.indexOf('current-password') >= 0 ||
+                   autocomplete.indexOf('new-password') >= 0 ||
+                   input.type === 'password') {
+          setAttr(input, 'name', 'password');
+          setAttr(input, 'type', 'password');
+          setAttr(input, 'autocomplete', 'current-password');
+        }
+      }
+      function scan() {
+        document.querySelectorAll('input').forEach(normalize);
+      }
+      new MutationObserver(scan).observe(document.body, {
+        childList: true, subtree: true, attributes: true,
+        attributeFilter: ['autocomplete', 'type', 'name']
+      });
+      scan();
+    })();
+  </script>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+
+  <!-- WebAuthn (Face ID / بصمة) + Web Push للإشعارات الفورية -->
+  <script>
+    (function () {
+      function b64url(buffer) {
+        var bytes = new Uint8Array(buffer);
+        var binary = '';
+        for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+      function decodeB64url(value) {
+        var str = String(value || '');
+        str = str.replace(/-/g, '+').replace(/_/g, '/');
+        while (str.length % 4) str += '=';
+        var binary = atob(str);
+        var bytes = new Uint8Array(binary.length);
+        for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return bytes;
+      }
+      function prepareOptions(json) {
+        var options = JSON.parse(json);
+        if (options.challenge) options.challenge = decodeB64url(options.challenge);
+        if (options.user && options.user.id) options.user.id = decodeB64url(options.user.id);
+        (options.excludeCredentials || []).forEach(function (item) { item.id = decodeB64url(item.id); });
+        (options.allowCredentials || []).forEach(function (item) { item.id = decodeB64url(item.id); });
+        return options;
+      }
+
+      window.qudsWebAuthnAvailable = function () {
+        return !!(window.PublicKeyCredential && navigator.credentials &&
+          navigator.credentials.create && navigator.credentials.get && window.isSecureContext);
+      };
+      window.qudsWebAuthnRegister = async function (json) {
+        var options = prepareOptions(json);
+        var credential = await navigator.credentials.create({ publicKey: options });
+        return JSON.stringify({
+          id: credential.id,
+          rawId: b64url(credential.rawId),
+          type: credential.type,
+          response: {
+            clientDataJSON: b64url(credential.response.clientDataJSON),
+            attestationObject: b64url(credential.response.attestationObject)
+          }
+        });
+      };
+      window.qudsWebAuthnAuthenticate = async function (json) {
+        var options = prepareOptions(json);
+        var credential = await navigator.credentials.get({ publicKey: options });
+        return JSON.stringify({
+          id: credential.id,
+          credentialId: b64url(credential.rawId),
+          type: credential.type,
+          response: {
+            clientDataJSON: b64url(credential.response.clientDataJSON),
+            authenticatorData: b64url(credential.response.authenticatorData),
+            signature: b64url(credential.response.signature),
+            userHandle: credential.response.userHandle ? b64url(credential.response.userHandle) : null
+          }
+        });
+      };
+
+      window.qudsPushAvailable = function () {
+        return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+      };
+      window.qudsPushUrlB64ToUint8Array = function (base64String) {
+        var padding = '='.repeat((4 - base64String.length % 4) % 4);
+        var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        var raw = atob(base64);
+        var output = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) output[i] = raw.charCodeAt(i);
+        return output;
+      };
+      window.qudsPushPermission = function () {
+        return ('Notification' in window) ? Notification.permission : 'unsupported';
+      };
+      // طلب إذن متوافق مع المتصفحات الحديثة (Promise) والقديمة (callback مثل Safari).
+      // يُرجع دائماً حالة الإذن الحالية ولا يرفض الوعود أبداً.
+      window.qudsPushRequestPermissionCompat = function () {
+        if (!('Notification' in window)) return Promise.resolve('unsupported');
+        if (Notification.permission === 'granted' || Notification.permission === 'denied') {
+          return Promise.resolve(Notification.permission);
+        }
+        return new Promise(function (resolve) {
+          var done = false;
+          function finish(p) {
+            if (done) return;
+            done = true;
+            resolve(typeof p === 'string' && p ? p : Notification.permission);
+          }
+          try {
+            var r = Notification.requestPermission(function (p) { finish(p); });
+            if (r && typeof r.then === 'function') {
+              r.then(function (p) { finish(p); }).catch(function () { finish(Notification.permission); });
+            } else if (typeof r === 'string') {
+              finish(r);
+            }
+            // مهلة طويلة جداً: لا نقطع قرار المستخدم وهو يقرأ نافذة الإذن.
+            setTimeout(function () { finish(Notification.permission); }, 120000);
+          } catch (e) {
+            finish(Notification.permission);
+          }
+        });
+      };
+      window.qudsPushRequestPermission = function () {
+        return window.qudsPushRequestPermissionCompat();
+      };
+      window.qudsPushIsIos = function () {
+        var ua = navigator.userAgent || '';
+        return /iPad|iPhone|iPod/.test(ua) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      };
+      window.qudsPushIsStandalone = function () {
+        return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          navigator.standalone === true;
+      };
+      // سبب دقيق لتعذّر الإشعارات، ليظهر للموظف ما يجب فعله بدل زر معطّل بلا تفسير.
+      window.qudsPushUnsupportedReason = function () {
+        if (!window.isSecureContext) return 'insecure';
+        if (!('serviceWorker' in navigator)) return 'no-sw';
+        if (!('Notification' in window)) return 'no-notification';
+        // على iPhone لا يعمل Web Push إلا بعد التثبيت، حتى لو كان PushManager موجوداً.
+        if (window.qudsPushIsIos() && !window.qudsPushIsStandalone()) return 'ios-install';
+        if (!('PushManager' in window)) {
+          return window.qudsPushIsIos() ? 'ios-old' : 'no-push';
+        }
+        return '';
+      };
+      window.qudsPushSubscribe = async function (publicKey) {
+        // لا نرمي أخطاءً أبداً: نرجع JSON يحمل سبباً عربياً واضحاً حتى يعرضه التطبيق.
+        function pushError(code, message) {
+          return JSON.stringify({ error: code, message: message });
+        }
+        try {
+          if (!window.isSecureContext) {
+            return pushError('insecure', 'الإشعارات تعمل فقط عبر اتصال آمن HTTPS. افتح التطبيق من رابطه الرسمي.');
+          }
+          if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+            return pushError('unsupported', 'هذا المتصفح لا يدعم إشعارات الويب. استخدم Chrome أو Edge على Android أو الكمبيوتر.');
+          }
+          // على iPhone لا يعمل Web Push إلا بعد تثبيت التطبيق على الشاشة الرئيسية.
+          if (window.qudsPushIsIos() && !window.qudsPushIsStandalone()) {
+            return pushError('ios-install', 'على iPhone أضف التطبيق إلى الشاشة الرئيسية أولاً من زر المشاركة، ثم افتحه من الأيقونة وفعّل الإشعارات');
+          }
+          var keyBytes = null;
+          try { keyBytes = window.qudsPushUrlB64ToUint8Array(String(publicKey || '')); } catch (e) {}
+          if (!keyBytes || keyBytes.length !== 65) {
+            return pushError('bad-key', 'مفتاح الإشعارات الوارد من الخادم غير صالح. أعد المحاولة بعد قليل أو اضغط «تحديث التطبيق».');
+          }
+          var permission = Notification.permission;
+          if (permission !== 'granted') permission = await window.qudsPushRequestPermissionCompat();
+          if (permission === 'denied') {
+            return pushError('denied', 'الإشعارات محظورة لهذا الموقع. اسمح بها من أيقونة القفل بجانب العنوان ثم أعد المحاولة.');
+          }
+          if (permission !== 'granted') {
+            return pushError('not-allowed', 'لم يتم السماح بالإشعارات بعد. في نافذة المتصفح اختر «سماح» ثم أعد تشغيل المفتاح.');
+          }
+          // ننتظر عامل خدمة نشطاً فعلياً عبر getRegistration + مراقبة الحالة،
+          // لأن serviceWorker.ready قد لا يحسم أبداً على Safari أو أثناء التحميل البطيء.
+          async function waitForActiveRegistration(timeoutMs) {
+            var reg = null;
+            try { reg = await navigator.serviceWorker.getRegistration(); } catch (e) {}
+            if (!reg && typeof navigator.serviceWorker.register === 'function') {
+              try {
+                reg = await navigator.serviceWorker.register('/flutter_service_worker.js', { scope: '/' });
+              } catch (e) { return null; }
+            }
+            if (!reg) return null;
+            var deadline = Date.now() + timeoutMs;
+            while (!reg.active && Date.now() < deadline) {
+              if (reg.waiting) {
+                try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+              }
+              await new Promise(function (resolve) {
+                var worker = reg.installing || reg.waiting;
+                var finished = false;
+                function done() { if (!finished) { finished = true; resolve(); } }
+                if (worker && worker.addEventListener) {
+                  worker.addEventListener('statechange', function () {
+                    if (worker.state === 'activated' || worker.state === 'redundant') done();
+                  });
+                }
+                setTimeout(done, 400);
+              });
+              try {
+                var fresh = await navigator.serviceWorker.getRegistration();
+                if (fresh) reg = fresh;
+              } catch (e) {}
+            }
+            return reg;
+          }
+          var registration = await waitForActiveRegistration(15000);
+          if (!registration || !registration.pushManager) {
+            return pushError('sw-not-ready', 'لم يجهز عامل الخدمة على هذا الجهاز بعد. أغلق التطبيق تماماً وافتحه مجدداً، ثم أعد تشغيل مفتاح الإشعارات. إن تكرر الأمر فاضغط «تحديث التطبيق» أولاً.');
+          }
+          var subscription = null;
+          try {
+            subscription = await registration.pushManager.getSubscription();
+          } catch (e) { subscription = null; }
+          if (subscription) {
+            var existing = subscription.options && subscription.options.applicationServerKey
+              ? new Uint8Array(subscription.options.applicationServerKey) : null;
+            var sameKey = !!existing && existing.length === keyBytes.length &&
+              existing.every(function (v, i) { return v === keyBytes[i]; });
+            if (!sameKey) {
+              // اشتراك قديم بمفتاح مختلف لن يستقبل دفعاً من مفتاحنا الحالي.
+              try { await subscription.unsubscribe(); } catch (e) {}
+              subscription = null;
+            }
+          }
+          if (!subscription) {
+            try {
+              subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: keyBytes
+              });
+            } catch (subError) {
+              var subMsg = (subError && subError.message) ? String(subError.message) : String(subError);
+              if (!/service worker|invalidstate|no active|abort/i.test(subMsg)) throw subError;
+              // عامل الخدمة لم يكن نشطاً بعد: ننتظر مجدداً ثم نحاول مرة أخيرة.
+              registration = await waitForActiveRegistration(10000);
+              if (!registration || !registration.pushManager) {
+                return pushError('sw-not-ready', 'لم يجهز عامل الخدمة على هذا الجهاز بعد. أغلق التطبيق تماماً وافتحه مجدداً، ثم أعد تشغيل مفتاح الإشعارات. إن تكرر الأمر فاضغط «تحديث التطبيق» أولاً.');
+              }
+              subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: keyBytes
+              });
+            }
+          }
+          return JSON.stringify(subscription.toJSON());
+        } catch (e) {
+          var msg = (e && e.message) ? String(e.message) : String(e);
+          if (/denied|permission/i.test(msg)) {
+            return pushError('denied', 'رفض المتصفح اشتراك الإشعارات. تحقق من السماح للإشعارات لهذا الموقع ثم أعد المحاولة.');
+          }
+          if (/service worker|invalidstate|no active/i.test(msg)) {
+            return pushError('sw-not-ready', 'لم يجهز عامل الخدمة على هذا الجهاز بعد. أغلق التطبيق تماماً وافتحه مجدداً، ثم أعد تشغيل مفتاح الإشعارات. إن تكرر الأمر فاضغط «تحديث التطبيق» أولاً.');
+          }
+          if (/vapid|applicationServerKey|InvalidAccessError/i.test(msg)) {
+            return pushError('bad-key', 'اشتراك المتصفح لا يطابق مفتاح الإشعارات الحالي. اضغط «تحديث التطبيق» ثم أعد المحاولة.');
+          }
+          return pushError('subscribe-failed', 'تعذّر اشتراك المتصفح في الإشعارات (' + msg.slice(0, 120) + '). أعد المحاولة بعد قليل.');
+        }
+      };
+      window.qudsPushUnsubscribe = async function () {
+        if (!('serviceWorker' in navigator)) return;
+        try {
+          var registration = await navigator.serviceWorker.getRegistration();
+          if (!registration) {
+            registration = await Promise.race([
+              navigator.serviceWorker.ready,
+              new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 3000); })
+            ]);
+          }
+          if (!registration || !registration.pushManager) return;
+          var subscription = await registration.pushManager.getSubscription();
+          if (subscription) await subscription.unsubscribe();
+        } catch (e) {}
+      };
+      // شارة العدد على أيقونة التطبيق المثبت على الشاشة الرئيسية (Badging API).
+      // المتصفحات غير الداعمة تتجاهلها بصمت؛ والعدد الدقيق يأتي من الخادم.
+      window.qudsSetAppBadge = async function (count) {
+        try {
+          if (typeof navigator.setAppBadge !== 'function') return false;
+          var n = Math.max(0, Math.floor(Number(count) || 0));
+          if (n > 0) {
+            await navigator.setAppBadge(n);
+          } else if (typeof navigator.clearAppBadge === 'function') {
+            await navigator.clearAppBadge();
+          } else {
+            await navigator.setAppBadge(0);
+          }
+          return true;
+        } catch (e) {
+          return false;
+        }
+      };
+      // تحديث قسري: يحدّث عامل الخدمة ويمسح ذاكرة الملفات القديمة ثم يعيد التحميل.
+      // لا يمسح localStorage/sessionStorage، فتبقى الجلسة و«تذكرني» سليمة.
+      window.qudsForceUpdate = async function () {
+        try {
+          if ('serviceWorker' in navigator) {
+            var regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(function (r) {
+              return r.update().catch(function () {});
+            }));
+            for (var i = 0; i < regs.length; i++) {
+              if (regs[i].waiting) regs[i].waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+          }
+          if (window.caches && caches.keys) {
+            var keys = await caches.keys();
+            await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }
+        } catch (e) {}
+        location.replace('/?updated=' + Date.now() + '#/settings');
+      };
+      // رنين المكالمة داخل التطبيق: يبدأ من تفاعل المستخدم ويستمر حتى الإنهاء.
+      window.qudsRingtoneStart = function () {
+        if (!window.qudsRingtoneAudio) {
+          window.qudsRingtoneAudio = new Audio('/audio/ringtone.mp3');
+          window.qudsRingtoneAudio.loop = true;
+          window.qudsRingtoneAudio.volume = 0.9;
+        }
+        var played = window.qudsRingtoneAudio.play();
+        if (played && played.catch) played.catch(function () {});
+      };
+      window.qudsRingtoneStop = function () {
+        var audio = window.qudsRingtoneAudio;
+        if (!audio) return;
+        audio.pause();
+        audio.currentTime = 0;
+      };
+      // تُستدعى عند الخروج لمسح نسخ البيانات المحفوظة في عامل الخدمة.
+      window.qudsClearOfflineData = function () {
+        if ('caches' in window) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (key) { caches.delete(key); });
+          }).catch(function () {});
+        }
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_DATA' });
+        }
+      };
+    })();
+  </script>
+
+  <!-- زر تحديث التطبيق: يظهر تلقائياً عند نشر نسخة جديدة. -->
+  <script>
+    (function () {
+      var VERSION_KEY = 'quds_app_version';
+      var latestVersion = null;
+      var button = null;
+      var updating = false;
+
+      function showButton() {
+        if (button) return;
+        button = document.createElement('button');
+        button.type = 'button';
+        button.id = 'quds-update-button';
+        button.textContent = '↻ تحديث التطبيق';
+        button.setAttribute('aria-label', 'تحديث التطبيق إلى أحدث نسخة');
+        button.style.cssText =
+          'position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:18px;' +
+          'z-index:2147483647;border:0;border-radius:999px;padding:13px 20px;' +
+          'background:#2e7d32;color:#fff;font:bold 15px Tahoma,Arial,sans-serif;' +
+          'box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;';
+        button.addEventListener('click', applyUpdate);
+        document.body.appendChild(button);
+      }
+
+      async function applyUpdate() {
+        if (!button) return;
+        updating = true;
+        button.disabled = true;
+        button.textContent = 'جارٍ التحديث...';
+        var finished = false;
+        function finish() {
+          if (finished) return;
+          finished = true;
+          if (latestVersion) localStorage.setItem(VERSION_KEY, latestVersion);
+          location.replace('/?updated=' + Date.now() + '#/');
+        }
+        try {
+          // ننتظر تفعيل عامل الخدمة الجديد قبل إعادة التحميل،
+          // وإلا سيُعاد تقديم الملفات القديمة من الذاكرة المؤقتة.
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('controllerchange', finish, { once: true });
+            var reg = await navigator.serviceWorker.getRegistration();
+            if (reg) {
+              try { await reg.update(); } catch (e) {}
+              var worker = reg.waiting || reg.installing;
+              if (worker) worker.postMessage({ type: 'SKIP_WAITING' });
+            }
+          }
+        } catch (e) {}
+        setTimeout(finish, 2500);
+      }
+
+      async function checkVersion() {
+        try {
+          var res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) return;
+          var data = await res.json();
+          var version = data.deployedAt || data.version || '';
+          if (!version) return;
+          var stored = localStorage.getItem(VERSION_KEY);
+          if (stored === null) {
+            localStorage.setItem(VERSION_KEY, version);
+            return;
+          }
+          if (stored !== version) {
+            latestVersion = version;
+            showButton();
+          }
+        } catch (e) {}
+      }
+
+      // ضمان الوصول للنسخة الجديدة: إذا تغيّر إصدار النشر وكان المتصفح
+      // تحت سيطرة عامل خدمة قديم، نمسح ملفات الكاش ثم نعيد التحميل مرة واحدة.
+      // الإصدار يُحفظ قبل إعادة التحميل، فلا تتكرر العملية.
+      async function enforceBuild() {
+        try {
+          var res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) return;
+          var data = await res.json();
+          var build = data.deployedAt || data.version || '';
+          if (!build) return;
+          var stored = localStorage.getItem('quds_build_id');
+          if (stored === build) return;
+          localStorage.setItem('quds_build_id', build);
+          // الزائر الجديد بلا عامل خدمة لا يحتاج مسحاً أو إعادة تحميل.
+          if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
+          if (window.caches && caches.keys) {
+            var keys = await caches.keys();
+            await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+          }
+          location.replace('/?build=' + encodeURIComponent(build) + '#/');
+        } catch (e) {}
+      }
+
+      // فحص دوري لعامل الخدمة، حتى لا يبقى المستخدم على نسخة قديمة
+      // إن تُركت الصفحة مفتوحة أياماً على الهاتف.
+      var lastSwCheck = 0;
+      function checkForSwUpdate(force) {
+        if (!('serviceWorker' in navigator)) return;
+        var now = Date.now();
+        if (!force && now - lastSwCheck < 300000) return;
+        lastSwCheck = now;
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (!reg) return;
+          if (reg.waiting) showButton();
+          reg.update().catch(function () {});
+        }).catch(function () {});
+      }
+
+      checkVersion();
+      enforceBuild();
+      checkForSwUpdate(true);
+      // لا نفحص الإصدار كل ثانية؛ الفحص عند العودة للتطبيق يكفي،
+      // ويُكمله حدث updatefound الخاص بعامل الخدمة أدناه.
+      window.addEventListener('focus', function () {
+        checkVersion();
+        checkForSwUpdate(false);
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) {
+          checkVersion();
+          checkForSwUpdate(false);
+        }
+      });
+
+      if ('serviceWorker' in navigator) {
+        // إن كان الصفحة تحت سيطرة عامل خدمة قديم ثم فُعّل الجديد، نعيد التحميل
+        // مرة واحدة تلقائياً لتظهر النسخة الجديدة دون تدخل المستخدم.
+        var hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!hadController || updating) return;
+          try {
+            if (sessionStorage.getItem('quds_sw_reloaded') === '1') return;
+            sessionStorage.setItem('quds_sw_reloaded', '1');
+          } catch (e) {}
+          location.replace('/?updated=' + Date.now() + '#/');
+        });
+        // نغمة التنبيه عند وصول إشعار فوري أثناء فتح التطبيق.
+        navigator.serviceWorker.addEventListener('message', function (event) {
+          if (event.data && event.data.type === 'quds-notification-sound') {
+            var audio = new Audio(event.data.sound || '/audio/notification.mp3');
+            audio.volume = event.data.sound ? 0.9 : 0.8;
+            var played = audio.play();
+            if (played && played.catch) played.catch(function () {});
+          }
+          if (event.data && event.data.type === 'quds-call-joined') {
+            window.qudsRingtoneStop();
+          }
+          if (event.data && event.data.type === 'quds-navigate') {
+            location.href = event.data.url;
+          }
+        });
+        navigator.serviceWorker.ready.then(function (reg) {
+          reg.addEventListener('updatefound', function () {
+            var worker = reg.installing;
+            if (!worker) return;
+            worker.addEventListener('statechange', function () {
+              if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                showButton();
+              }
+            });
+          });
+        }).catch(function () {});
+      }
+    })();
+  </script>
+</body>
+</html>

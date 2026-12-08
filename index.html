@@ -53,6 +53,18 @@
   <link rel="preconnect" href="https://meet.jit.si" crossorigin>
   <link rel="dns-prefetch" href="https://xdpcxtcksrztrwqshwii.supabase.co">
   <link rel="dns-prefetch" href="https://meet.jit.si">
+  <script>
+    // روابط إشعارات قديمة بصيغة مسار (/calls) تصل هنا عبر صفحة 404 الاحتياطية؛
+    // نحوّلها فوراً إلى صيغة التطبيق (#/calls) حتى لا تظهر صفحة خطأ GitHub.
+    (function () {
+      try {
+        var p = location.pathname;
+        if (/^\/(calls|chat|settings|employees|locations|measurements|projects|maintenance|installation|documents|reports|admin|rules)(\/|$)/.test(p)) {
+          location.replace('/#' + p + location.search);
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <!-- Flutter web ينشئ حقول الدخول ديناميكياً؛ نضبط أسماء الحقول وسمات
