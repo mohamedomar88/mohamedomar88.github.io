@@ -584,7 +584,7 @@
               if (window.qudsRingtoneAutoStopTimer) clearTimeout(window.qudsRingtoneAutoStopTimer);
               window.qudsRingtoneAutoStopTimer = setTimeout(function () {
                 window.qudsRingtoneStop();
-              }, 45000);
+              }, 100000);
             } else {
               var audio = new Audio(soundUrl);
               audio.volume = 0.8;
