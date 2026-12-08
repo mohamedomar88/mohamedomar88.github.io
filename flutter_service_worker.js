@@ -1,7 +1,7 @@
 'use strict';
 
 // القدس للزجاج: نسخة عمل محفوظة على الجهاز بعد أول فتح، مع مزامنة حية للبيانات.
-var CACHE = 'quds-shell-2026-12-08T13:04:54Z';
+var CACHE = 'quds-shell-2026-12-08T13:30:18Z';
 var DATA_CACHE = 'quds-data-v1';
 var CORE = [
   '/',
@@ -203,11 +203,27 @@ self.addEventListener('push', function (event) {
     (async function () {
       // إن كانت الصفحة مفتوحة نُشغّل النغمة داخلها؛ معظم متصفحات الجوال
       // تشغّل صوت الإشعار الافتراضي للنظام عندما يكون التطبيق مغلقاً.
-      var clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      clients.forEach(function (client) {
-        client.postMessage({ type: 'quds-notification-sound', sound: sound });
-      });
-      await self.registration.showNotification(title, options);
+      try {
+        var clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        clients.forEach(function (client) {
+          client.postMessage({ type: 'quds-notification-sound', sound: sound });
+        });
+      } catch (e) {}
+      try {
+        await self.registration.showNotification(title, options);
+      } catch (e) {
+        // بعض المتصفحات (خصوصاً iOS) ترفض خيارات مثل actions/vibrate؛
+        // نعيد المحاولة بأقل خيارات مدعومة عموماً حتى يظهر التنبيه دائماً.
+        await self.registration.showNotification(title, {
+          body: payload.body || '',
+          tag: payload.tag || 'quds-notification',
+          icon: '/icons/Icon-192.png',
+          badge: '/icons/Icon-180.png',
+          dir: 'rtl',
+          lang: 'ar',
+          data: { url: targetUrl, room: room, callType: callType }
+        });
+      }
       // شارة على أيقونة التطبيق المثبت: تزيد بواحد مع كل دفع وارد.
       // العدد الدقيق من الخادم يصححها عند فتح التطبيق.
       try {

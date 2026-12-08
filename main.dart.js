@@ -36435,7 +36435,7 @@ break
 case 5:return A.q(null,r)
 case 1:return A.p(p.at(-1),r)}})
 return A.r($async$ai4,r)},
-bgi(){return B.d.jk(B.d.jk("2026-12-08T13:04:54Z","T"," "),"Z"," UTC")},
+bgi(){return B.d.jk(B.d.jk("2026-12-08T13:30:18Z","T"," "),"Z"," UTC")},
 b9H(){var s
 try{v.G.qudsRingtoneStart()}catch(s){}},
 xE(){var s
@@ -118661,7 +118661,7 @@ $3(a,b,c){if(b==null)return this.a.c
 return A.hZ(B.cd,A.b([this.a.c,A.bwZ(b)],t.p),B.J,B.bE,null)},
 $S:739}
 A.b2m.prototype={
-$1(a){var s,r=this.a,q=A.bf_("https","meet.jit.si","/QudsGlass-"+r.a,null).k(0)
+$1(a){var s,r=this.a,q=A.bf_("https","meet.jit.si","/QudsGlass-"+r.a,A.a9(["config.disableDeepLinking","true"],t.N,t.z)).k(0)
 r=r.b?"false":"true"
 s=document.createElement("iframe")
 s.src=q+"#config.disableDeepLinking=true&config.prejoinPageEnabled=false&config.startWithAudioMuted=false&config.startWithVideoMuted="+r+"&interfaceConfig.MOBILE_APP_PROMO=false"
