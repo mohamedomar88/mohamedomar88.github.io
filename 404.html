@@ -414,6 +414,10 @@
         if (played && played.catch) played.catch(function () {});
       };
       window.qudsRingtoneStop = function () {
+        if (window.qudsRingtoneAutoStopTimer) {
+          clearTimeout(window.qudsRingtoneAutoStopTimer);
+          window.qudsRingtoneAutoStopTimer = null;
+        }
         var audio = window.qudsRingtoneAudio;
         if (!audio) return;
         audio.pause();
@@ -573,10 +577,20 @@
         // نغمة التنبيه عند وصول إشعار فوري أثناء فتح التطبيق.
         navigator.serviceWorker.addEventListener('message', function (event) {
           if (event.data && event.data.type === 'quds-notification-sound') {
-            var audio = new Audio(event.data.sound || '/audio/notification.mp3');
-            audio.volume = event.data.sound ? 0.9 : 0.8;
-            var played = audio.play();
-            if (played && played.catch) played.catch(function () {});
+            var soundUrl = event.data.sound || '/audio/notification.mp3';
+            if (soundUrl.indexOf('ringtone') !== -1) {
+              // مكالمة واردة: رنين متكرر حتى الرد أو انتهاء فترة الانتظار.
+              window.qudsRingtoneStart();
+              if (window.qudsRingtoneAutoStopTimer) clearTimeout(window.qudsRingtoneAutoStopTimer);
+              window.qudsRingtoneAutoStopTimer = setTimeout(function () {
+                window.qudsRingtoneStop();
+              }, 45000);
+            } else {
+              var audio = new Audio(soundUrl);
+              audio.volume = 0.8;
+              var played = audio.play();
+              if (played && played.catch) played.catch(function () {});
+            }
           }
           if (event.data && event.data.type === 'quds-call-joined') {
             window.qudsRingtoneStop();
